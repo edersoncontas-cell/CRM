@@ -23,7 +23,7 @@ export const SESSOES: SessaoCerebro[] = [
   {
     id: "negociacoes", nome: "Negociações", href: "/negociacoes", cor: "#ffcb2d", grupo: "vendas",
     papel: "O funil: cada card é uma máquina em jogo, da primeira conversa ao faturamento.",
-    ramos: ["Funil por coluna", "Valor ponderado", "Proposta em PDF", "Usada na troca", "Faturamento"],
+    ramos: ["Funil por coluna", "Valor ponderado", "Proposta em PDF", "Checklist do card", "Faturamento"],
   },
   {
     id: "orientador", nome: "Orientador de Vendas", href: "/orientador", cor: "#38bdf8", grupo: "inteligencia",

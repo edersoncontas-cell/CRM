@@ -24,7 +24,7 @@ import {
   Plus, X, Pencil, Trophy, Calendar, Trash2,
   DollarSign, Target, ChevronRight, Flame, Snowflake,
   CheckCircle2, Clock, BarChart3, MoreVertical, Check,
-  FileText, Percent, Repeat, TrendingDown,
+  FileText, Percent, TrendingDown,
 } from "lucide-react";
 
 interface CardData {
@@ -54,14 +54,6 @@ interface CardData {
   crdSaldoParcelasQtd: number | null;
   faturadoEm: string | null;
   motivoPerda: string | null;
-  usadaTroca: boolean;
-  usadaMarca: string | null;
-  usadaModelo: string | null;
-  usadaAno: number | null;
-  usadaHorimetro: number | null;
-  usadaEstado: string | null;
-  usadaValor: number | null;
-  usadaObs: string | null;
   // O que veio da conversa do WhatsApp ("Transformar em oportunidade").
   resumoConversa: string | null;
   observacao: string | null;
@@ -362,14 +354,6 @@ export function FunilNegociacoes({
             dataFaturamento: editando.faturadoEm,
             concorrenteMencionado: editando.concorrente,
             proximaAcao: editando.proximaAcao,
-            usadaTroca: editando.usadaTroca,
-            usadaMarca: editando.usadaMarca,
-            usadaModelo: editando.usadaModelo,
-            usadaAno: editando.usadaAno,
-            usadaHorimetro: editando.usadaHorimetro,
-            usadaEstado: editando.usadaEstado,
-            usadaValor: editando.usadaValor,
-            usadaObs: editando.usadaObs,
             observacao: editando.observacao,
             // Só as que vieram de uma conversa mostram o bloco.
             ...(editando.resumoConversa ? { resumoConversa: editando.resumoConversa } : {}),
@@ -932,11 +916,6 @@ function NegCardView({ card, cor, arrastando, onEditar, onExcluir, onPerder }: {
           <div className="mt-2 flex items-start gap-1 text-xs text-violet-300 bg-violet-500/10 rounded-lg p-1.5 border border-violet-500/20">
             <Clock size={11} className="mt-0.5 shrink-0" />
             <span className="line-clamp-2">{card.proximaAcao}</span>
-          </div>
-        )}
-        {card.usadaTroca && card.usadaModelo && (
-          <div className="mt-1.5 inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-200 border border-amber-500/20" title="Usada na troca">
-            <Repeat size={10} /> troca: {card.usadaModelo}{card.usadaValor ? ` · ${formatCurrency(card.usadaValor)}` : ""}
           </div>
         )}
         {card.status === "ganha" && (

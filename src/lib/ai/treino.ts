@@ -13,7 +13,7 @@ e a linha Dynapac de compactação e pavimentação (rolos de solo CA15 D a CA65
 pneumáticos CP2100/CP2700, vibroacabadoras SD2500CS) no sul do Espírito Santo. Clientes típicos:
 construtoras e empreiteiras, prefeituras (licitação/pregão), pedreiras/mineração de granito, produtores e
 cooperativas de café, locadoras de máquinas, pequenos terraplenadores. Concorrentes: Caterpillar, Komatsu, Volvo,
-JCB, Case, XCMG, Sany, LiuGong. Financiamento: FINAME/BNDES, CDC de banco, consórcio, Banco CNH, usada na troca.`;
+JCB, Case, XCMG, Sany, LiuGong. Financiamento: FINAME/BNDES, CDC de banco, consórcio, Banco CNH. Não se aceita máquina usada na troca.`;
 
 export type CenarioTreino = {
   cliente: string;

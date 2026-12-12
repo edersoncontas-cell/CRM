@@ -215,7 +215,6 @@ export function PropostaClient({ negociacaoId, dadosIniciais, contexto, enviadaE
               <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
                 <Num id="k-valor" label="Valor" sufixo="R$" value={d.condicao.valor} onChange={(v) => setCond({ valor: v })} />
                 <Num id="k-entrada" label="Entrada" sufixo="R$" value={d.condicao.entradaValor} onChange={(v) => setCond({ entradaValor: v })} />
-                <Txt id="k-usada" label="Usada na troca" value={d.condicao.usadaDescricao} onChange={(v) => setCond({ usadaDescricao: v })} placeholder="Retro 2012 avaliada em R$ 95 mil" />
                 <Txt id="k-instr" label="Instrumento" value={d.condicao.instrumento} onChange={(v) => setCond({ instrumento: v })} placeholder="Finame, consórcio, CDC…" />
                 <Num id="k-parcelas" label="Parcelas" value={d.condicao.parcelas} onChange={(v) => setCond({ parcelas: v })} step="1" />
                 <Num id="k-parcela" label="Valor da parcela" sufixo="R$" value={d.condicao.parcelaValor} onChange={(v) => { setCond({ parcelaValor: v }); setCalc({ nova: { ...c.nova, parcelaMes: v } }); }} />

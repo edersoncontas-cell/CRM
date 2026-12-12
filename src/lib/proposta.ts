@@ -28,7 +28,7 @@ export type CalcProposta = {
 export type CondicaoProposta = {
   valor: number;
   entradaValor: number;
-  usadaDescricao: string;  // "Retro Case 580 2012 avaliada em R$ 95 mil"
+  usadaDescricao: string;  // não usado desde 12/12 (o CRM não aceita troca); fica para ler proposta antiga
   instrumento: string;     // "Finame", "Consórcio", "CDC", "Crédito rural", "À vista"
   parcelas: number;
   parcelaValor: number;

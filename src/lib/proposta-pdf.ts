@@ -88,7 +88,9 @@ export function gerarPdfProposta(d: DadosProposta, ctx: ContextoProposta): Buffe
   secao(4, "Condição");
   const c = d.condicao;
   const linhasCond = [
-    `Valor: ${brl(c.valor)}${c.entradaValor > 0 ? `   ·   Entrada: ${brl(c.entradaValor)}${c.usadaDescricao ? ` (${c.usadaDescricao})` : ""}` : c.usadaDescricao ? `   ·   Usada na troca: ${c.usadaDescricao}` : ""}`,
+    // Usada na troca não sai mais na proposta: o CRM não aceita troca (12/12).
+    // Proposta antiga com o campo preenchido guarda o texto, só não imprime.
+    `Valor: ${brl(c.valor)}${c.entradaValor > 0 ? `   ·   Entrada: ${brl(c.entradaValor)}` : ""}`,
     c.parcelas > 0 ? `Saldo em ${c.parcelas}x de ${brl(c.parcelaValor)}${c.instrumento ? ` (${c.instrumento})` : ""}${c.carenciaDias > 0 ? ` · carência de ${c.carenciaDias} dias` : ""}` : c.instrumento ? `Pagamento: ${c.instrumento}` : "",
     `Entrega em ${c.entregaDias} dias   ·   Garantia de ${c.garantiaMeses} meses${c.inclusos ? `   ·   Inclusos: ${c.inclusos}` : ""}`,
   ].filter(Boolean);

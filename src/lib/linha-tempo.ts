@@ -49,7 +49,7 @@ export async function linhaDoTempoCliente(clienteId: string, opts?: { mensagens?
       where: { clienteId },
       orderBy: { criadoEm: "desc" },
       take: 30,
-      select: { id: true, maquinaModelo: true, valor: true, estagio: true, status: true, criadoEm: true, faturadoEm: true, atualizadoEm: true, motivoPerda: true, usadaTroca: true, usadaModelo: true },
+      select: { id: true, maquinaModelo: true, valor: true, estagio: true, status: true, criadoEm: true, faturadoEm: true, atualizadoEm: true, motivoPerda: true },
     }),
     db.posVendaContato.findMany({ where: { clienteId }, orderBy: { data: "desc" }, take: 30, select: { id: true, tipo: true, nota: true, data: true } }),
     db.auditLog.findMany({
@@ -91,7 +91,7 @@ export async function linhaDoTempoCliente(clienteId: string, opts?: { mensagens?
       tipo: "negociacao",
       quando: n.criadoEm.toISOString(),
       titulo: `Negociação aberta: ${maq}`,
-      detalhe: [val, n.usadaTroca && n.usadaModelo ? `usada na troca: ${n.usadaModelo}` : null].filter(Boolean).join(" · ") || null,
+      detalhe: val || null,
       href: "/negociacoes",
     });
     if (n.status === "ganha") {

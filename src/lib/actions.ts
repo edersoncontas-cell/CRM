@@ -845,7 +845,6 @@ export async function moverNegociacao(id: string, estagio: string, motivoPerda?:
       clienteId: neg.clienteId,
       extra: { maquina: neg.maquinaModelo ?? null, valor: neg.valor ?? null, cliente: neg.cliente.nome, tipoPagamento: neg.tipoPagamento ?? null },
     });
-    await usadaDaTrocaParaEstoque(id).catch((e) => console.error("[usada-troca] estoque:", e));
     revalidatePath("/dashboard");
     revalidatePath("/financeiro");
   } else {
@@ -912,7 +911,6 @@ export async function marcarGanha(id: string) {
     data: { status: "ganha", estagio: colFaturado ?? "FATURADO", faturadoEm: new Date() },
     include: { cliente: true },
   });
-  await usadaDaTrocaParaEstoque(id).catch((e) => console.error("[usada-troca] estoque:", e));
   await db.cliente.update({ where: { id: neg.clienteId }, data: { jaComprou: true } });
   await registrarAudit({
     acao: "negociacao_ganha",
@@ -2027,68 +2025,10 @@ export async function reordenarColunasFunil(ids: string[]) {
 // ---------- Nova Negociação (popup completo) ----------
 // Cria uma negociação completa com marca, máquina, valor formatado, tipo de pagamento
 // e todos os campos condicionais (financiamento, consórcio, CRD PME, à vista).
-// ── Usada na troca ─────────────────────────────────────────────────────────
-function valorBrlOuNull(v: FormDataEntryValue | null): number | null {
-  const raw = String(v ?? "").replace(/[^0-9,.]/g, "").replace(/\./g, "").replace(",", ".");
-  if (!raw) return null;
-  const n = parseFloat(raw);
-  return Number.isFinite(n) ? n : null;
-}
-function intOuNull(v: FormDataEntryValue | null): number | null {
-  const raw = String(v ?? "").replace(/\D/g, "");
-  if (!raw) return null;
-  const n = parseInt(raw, 10);
-  return Number.isFinite(n) ? n : null;
-}
-
-function lerUsadaDoForm(formData: FormData) {
-  const usadaTroca = formData.get("usadaTroca") === "true";
-  if (!usadaTroca) {
-    return { usadaTroca: false, usadaMarca: null, usadaModelo: null, usadaAno: null, usadaHorimetro: null, usadaEstado: null, usadaValor: null, usadaObs: null };
-  }
-  const estado = String(formData.get("usadaEstado") ?? "");
-  return {
-    usadaTroca: true,
-    usadaMarca: String(formData.get("usadaMarca") ?? "").trim() || null,
-    usadaModelo: String(formData.get("usadaModelo") ?? "").trim() || null,
-    usadaAno: intOuNull(formData.get("usadaAno")),
-    usadaHorimetro: intOuNull(formData.get("usadaHorimetro")),
-    usadaEstado: ["seminova", "boa", "regular"].includes(estado) ? estado : "boa",
-    usadaValor: valorBrlOuNull(formData.get("usadaValor")),
-    usadaObs: String(formData.get("usadaObs") ?? "").trim() || null,
-  };
-}
-
-// Ao faturar uma negociação com usada na troca, a usada entra no estoque de
-// Máquinas Usadas uma única vez (usadaEstoqueId evita duplicar).
-export async function usadaDaTrocaParaEstoque(negociacaoId: string): Promise<{ criada: boolean }> {
-  const neg = await db.negociacao.findUnique({
-    where: { id: negociacaoId },
-    include: { cliente: { select: { nome: true, municipio: { select: { nome: true } } } } },
-  });
-  if (!neg || !neg.usadaTroca || neg.usadaEstoqueId || !neg.usadaModelo) return { criada: false };
-  const usada = await db.maquinaUsada.create({
-    data: {
-      marca: neg.usadaMarca ?? "Outra",
-      modelo: neg.usadaModelo,
-      ano: neg.usadaAno,
-      horimetro: neg.usadaHorimetro,
-      preco: neg.usadaValor,
-      estado: neg.usadaEstado ?? "boa",
-      localizacao: neg.cliente.municipio?.nome ?? null,
-      descricao: `Recebida na troca de ${neg.cliente.nome}${neg.maquinaModelo ? ` (venda de ${neg.maquinaModelo})` : ""}.${neg.usadaObs ? ` ${neg.usadaObs}` : ""}`,
-      status: "disponivel",
-    },
-  });
-  await db.negociacao.update({ where: { id: negociacaoId }, data: { usadaEstoqueId: usada.id } });
-  await registrarAudit({
-    acao: "negociacao_atualizada", origem: "sistema",
-    descricao: `Usada ${neg.usadaMarca ?? ""} ${neg.usadaModelo} recebida na troca de ${neg.cliente.nome} entrou no estoque de Máquinas Usadas.`,
-    entidade: "Negociacao", entidadeId: negociacaoId, clienteId: neg.clienteId,
-  }).catch(() => {});
-  revalidatePath("/usadas");
-  return { criada: true };
-}
+// Usada na troca: o CRM NÃO aceita troca (12/12, decisão do vendedor). O
+// formulário não pede mais, a gravação não mexe nos campos usada* (o que já
+// estava gravado continua no banco, intacto) e faturar não manda mais usada
+// nenhuma para o estoque de Máquinas Usadas.
 
 export async function criarNegociacaoCompleta(formData: FormData) {
   let clienteId = String(formData.get("clienteId") ?? "") || null;
@@ -2112,7 +2052,6 @@ export async function criarNegociacaoCompleta(formData: FormData) {
   const mesAnoReferencia = negociacaoAntiga ? String(formData.get("mesAnoReferencia") ?? "") || null : null;
   const papelEstagio = (await resolverColunaFunil(estagio))?.papel ?? "em_negociacao";
   const isFaturadoEstagio = papelEstagio === "faturado";
-  const usada = lerUsadaDoForm(formData);
 
   // Data de faturamento: usa a informada manualmente (ex: CRD PME) ou, se a
   // coluna já é FATURADO, a data de agora.
@@ -2194,7 +2133,6 @@ export async function criarNegociacaoCompleta(formData: FormData) {
       // O papel da coluna decide o status inicial.
       status: isFaturadoEstagio ? "ganha" : papelEstagio === "perdida" ? "perdida" : "aberta",
       faturadoEm: faturadoEmFinal,
-      ...usada,
     },
   });
 
@@ -2203,7 +2141,6 @@ export async function criarNegociacaoCompleta(formData: FormData) {
     revalidatePath("/financeiro");
     revalidatePath("/dashboard");
   }
-  if (isFaturadoEstagio) await usadaDaTrocaParaEstoque(criada.id).catch((e) => console.error("[usada-troca] estoque:", e));
 
   if (conversaId) {
     // extra.daConversa: é por ele que a tela Piloto conta as conversas que
@@ -2239,7 +2176,6 @@ export async function editarNegociacaoCompleta(id: string, formData: FormData) {
   const estagio = String(formData.get("estagio") ?? "") || undefined;
   const papelEstagio = estagio ? ((await resolverColunaFunil(estagio))?.papel ?? "em_negociacao") : null;
   const isFaturadoEstagio = papelEstagio === "faturado";
-  const usada = lerUsadaDoForm(formData);
 
   const dataFaturamentoRaw = String(formData.get("dataFaturamento") ?? "");
   let faturadoEmFinal: Date | null = null;
@@ -2295,7 +2231,6 @@ export async function editarNegociacaoCompleta(id: string, formData: FormData) {
       ...(formData.has("observacao") ? { observacao: String(formData.get("observacao") ?? "").trim() || null } : {}),
       estagio,
       ultimoContato: new Date(),
-      ...usada,
       ...(isFaturadoEstagio ? { status: "ganha" as const, faturadoEm: faturadoEmFinal } : {}),
       ...(papelEstagio === "perdida" ? { status: "perdida" as const } : {}),
       ...(papelEstagio === "em_negociacao" || papelEstagio === "banco" || papelEstagio === "confirmada" ? { status: "aberta" as const, faturadoEm: null } : {}),
@@ -2305,7 +2240,6 @@ export async function editarNegociacaoCompleta(id: string, formData: FormData) {
   if (isFaturadoEstagio) {
     await db.cliente.update({ where: { id: antes.clienteId }, data: { jaComprou: true } });
   }
-  if (isFaturadoEstagio) await usadaDaTrocaParaEstoque(id).catch((e) => console.error("[usada-troca] estoque:", e));
 
   // Interesse futuro: mês/ano para retomar contato.
   const interesseFuturoMes = String(formData.get("interesseFuturoMes") ?? "");

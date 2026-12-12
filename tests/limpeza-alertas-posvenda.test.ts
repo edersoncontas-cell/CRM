@@ -136,3 +136,26 @@ describe("visita só é feita quando ele marca no CRM", () => {
     expect(criar).toMatch(/if \(d\.marcarVisitado !== false\)/);
   });
 });
+
+describe("o CRM não aceita usada na troca (12/12)", () => {
+  const ler = (p: string) => readFileSync(p, "utf8");
+
+  it("o formulário não pede e o card não mostra", () => {
+    expect(ler("src/components/FormNovaNegociacao.tsx")).not.toMatch(/usada/i);
+    expect(ler("src/components/FunilNegociacoes.tsx")).not.toMatch(/usadaTroca|usadaModelo/);
+    expect(ler("src/components/PropostaClient.tsx")).not.toMatch(/Usada na troca/);
+  });
+
+  it("criar e editar não mexem nos campos gravados, e faturar não manda usada para o estoque", () => {
+    const actions = ler("src/lib/actions.ts");
+    expect(actions).not.toMatch(/usadaTroca|lerUsadaDoForm|usadaDaTrocaParaEstoque/);
+  });
+
+  it("a IA sabe que não se aceita troca", () => {
+    expect(ler("src/lib/ai/treino.ts")).toMatch(/Não se aceita máquina usada na troca/);
+  });
+
+  it("os dados antigos continuam no schema (nada apagado)", () => {
+    expect(ler("prisma/schema.prisma")).toMatch(/usadaTroca\s+Boolean/);
+  });
+});

@@ -42,7 +42,7 @@ export const TEMAS_DO_DIA: readonly string[] = [
   "registrar tudo no CRM para nunca perder o fio da conversa",
   "roteiro de visitas: aproveitar a viagem para ver mais de um cliente",
   "responder rápido no WhatsApp sem perder a qualidade",
-  "máquina usada na troca: abrir a conversa pela necessidade do cliente",
+  "cliente que quer dar a usada na troca: explicar que não aceitamos e mostrar como a parcela cabe sem ela",
   "o ritmo do agro capixaba: café, safra e a hora certa de oferecer",
   "obra pública e construtora: entender quem decide a compra",
   "aprender com a venda perdida: o motivo ensina mais que o fechamento",
