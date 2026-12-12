@@ -1,12 +1,11 @@
 "use server";
 
-// Ações da Central Inteligente (o Cérebro): relatório do dia, radar de
-// inovação e as memórias ensinadas pelo vendedor.
+// Ações da Central Inteligente (o Cérebro): relatório do dia e as memórias
+// ensinadas pelo vendedor. O radar de inovação saiu a pedido do vendedor.
 
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { gerarRelatorioDiario, enviarRelatorioDiario, lerRelatorios, type RelatorioGerado } from "@/lib/cerebro/relatorio-diario";
-import { rodarRadarInovacao, listarIdeias, definirStatusIdeia, type IdeiaRadar } from "@/lib/cerebro/radar";
 import { registrarAudit } from "@/lib/audit";
 
 export async function gerarRelatorioHojeAction(): Promise<{ ok: boolean; relatorio?: RelatorioGerado; erro?: string }> {
@@ -32,22 +31,6 @@ export async function enviarRelatorioHojeAction(): Promise<{ ok: boolean; erro?:
 
 export async function listarRelatoriosAction(limite = 14): Promise<RelatorioGerado[]> {
   return lerRelatorios(limite);
-}
-
-export async function rodarRadarAction(): Promise<{ ok: boolean; novas: number; erro?: string }> {
-  const r = await rodarRadarInovacao();
-  revalidatePath("/cerebro");
-  return r;
-}
-
-export async function listarIdeiasAction(status?: IdeiaRadar["status"]): Promise<IdeiaRadar[]> {
-  return listarIdeias(status);
-}
-
-export async function definirStatusIdeiaAction(id: string, status: IdeiaRadar["status"]): Promise<{ ok: boolean }> {
-  await definirStatusIdeia(id, status);
-  revalidatePath("/cerebro");
-  return { ok: true };
 }
 
 // ── Memórias ensinadas ao Cérebro ──────────────────────────────────────────

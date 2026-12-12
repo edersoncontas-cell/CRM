@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { SEM_DEMANDA_DE_POSVENDA } from "@/lib/central-alertas-regra";
 import { diasDesde, saudacaoBrasilia, formatCurrency, diaSemanaBrasilia, inicioDoDiaBrasilia } from "@/lib/utils";
 import { criarCategorizadorColunas, ehFunilAberto, chaveMotivoPerda } from "@/lib/pipeline";
 import { FraseMotivacional } from "@/components/MotivacaoWidget";
@@ -84,7 +85,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
       take: 12,
       select: { id: true, nome: true, interesseFuturoData: true, interesseFuturoNota: true },
     }),
-    db.tarefaKanban.count({ where: { dueDate: { gte: inicioDia, lte: fimDia } } }).catch(() => 0),
+    db.tarefaKanban.count({ where: { dueDate: { gte: inicioDia, lte: fimDia }, ...SEM_DEMANDA_DE_POSVENDA } }).catch(() => 0),
     // Só visitas confirmadas como realizadas (✓ em Visitas) contam para a meta.
     db.visita.count({ where: { status: "realizada", data: { gte: inicioSemanaSegunda, lt: fimSemanaDomingo } } }),
     ehDomingoHoje ? Promise.resolve([]) : db.negociacao.findMany({

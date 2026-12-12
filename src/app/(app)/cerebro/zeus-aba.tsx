@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { SEM_DEMANDA_DE_POSVENDA } from "@/lib/central-alertas-regra";
 import { statusConexao } from "@/lib/zapi";
 import { ultimoHeartbeat, zeusAtivo } from "@/lib/zeus/estado";
 import { getWaSettings } from "@/lib/whatsapp-settings";
@@ -21,7 +22,6 @@ const CRONS_MONITORADOS = [
   { nome: "whatsapp-retry", minutosEsperados: 15 },
   { nome: "zeus-diario", minutosEsperados: 24 * 60 },
   { nome: "relatorio-diario", minutosEsperados: 24 * 60 },
-  { nome: "radar-inovacao", minutosEsperados: 24 * 60 },
 ];
 
 // Aba ZEUS da Central Inteligente (05/11: o ZEUS saiu do menu e mora aqui).
@@ -41,7 +41,7 @@ export async function ZeusAba() {
     db.zeusEvent.count({ where: { tipo: "fix" } }),
     db.alerta.count({ where: { resolvido: false } }),
     db.whatsAppMessage.count({ where: { isDraft: true, draftStatus: "PENDING" } }),
-    db.tarefaKanban.count({ where: { coluna: "demandas", origem: { not: "manual" } } }),
+    db.tarefaKanban.count({ where: { coluna: "demandas", AND: [{ origem: { not: "manual" } }, SEM_DEMANDA_DE_POSVENDA] } }),
     db.zeusEvent.count({ where: { tipo: "acao", criadoEm: { gte: inicioDia } } }),
     calcularRitmoMetas().catch(() => null),
   ]);

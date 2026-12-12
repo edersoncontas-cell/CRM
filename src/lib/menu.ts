@@ -2,7 +2,7 @@
 // Configurações (visibilidade dos itens). Mantém ícones e rótulos num só lugar.
 
 import {
-  LayoutDashboard, Users, Settings, Swords, MessageCircle, Banknote, ClipboardList, Smartphone,
+  LayoutDashboard, Users, Settings, MessageCircle, Banknote, ClipboardList, Smartphone,
   GraduationCap, FileText, Truck, Brain, Handshake, ListTodo, MapPin, Compass, Bell, Calculator, Megaphone, TrendingDown, UserRound, FlaskConical, WifiOff, BarChart3,
   type LucideIcon,
 } from "lucide-react";
@@ -31,7 +31,6 @@ export const GRUPOS: GrupoMenu[] = [
     label: "Vendas",
     links: [
       { href: "/maquinas/fichas", label: "Fichas Técnicas", icon: FileText },
-      { href: "/comparativo", label: "Comparativo", icon: Swords },
       { href: "/usadas", label: "Máquinas Usadas", icon: Truck },
       { href: "/calculadora", label: "Calculadora de combustível", icon: Calculator },
     ],

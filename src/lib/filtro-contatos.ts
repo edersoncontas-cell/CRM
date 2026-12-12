@@ -9,7 +9,7 @@
 // nunca alarga — e a primeira edição do card a esvazia.
 
 import { getConfig, setConfig } from "@/lib/config";
-import { PALAVRAS_BLOQUEIO_PADRAO, motivoBloqueioComListas } from "@/lib/utils";
+import { PALAVRAS_BLOQUEIO_PADRAO, motivoBloqueioComListas, semAcento } from "@/lib/utils";
 
 const CHAVE_TERMOS_ANTIGA = "filtro.contatos.termos";
 const CHAVE_PALAVRAS = "filtro.contatos.palavras";
@@ -85,4 +85,38 @@ export async function removerPalavraFiltro(valor: string): Promise<ListaFiltro> 
   const atual = await carregar();
   const v = valor.trim().toLowerCase();
   return definirFiltroContatos(atual.palavras.filter((p) => p !== v));
+}
+
+// ── Palavras que bloqueavam compradores de verdade (12/12) ─────────────────
+//
+// "Lista de bloqueio: tirar as palavras prefeitura, transportadora, frete,
+//  brasil e central, que bloqueiam compradores reais."
+//
+// Prefeitura compra máquina (é licitação); transportadora e frete são frotas;
+// "Brasil" e "Central" aparecem em nome de construtora ("Central Terraplenagem",
+// "Brasil Pavimentação"). A lista vale no banco (é a do card de
+// Configurações), então a retirada é feita UMA vez pela manutenção — e só
+// uma: se ele colocar alguma de volta pelo card depois, ela fica.
+export const PALAVRAS_RETIRADAS_12_12 = ["prefeitura", "transportadora", "frete", "brasil", "central"];
+const MARCA_RETIRADA_12_12 = "filtro.contatos.retirada-12-12";
+
+/** Pura: a lista sem as palavras retiradas (sem acento e sem caixa). */
+export function semPalavrasRetiradas(lista: string[], retirar: string[] = PALAVRAS_RETIRADAS_12_12): string[] {
+  const fora = new Set(retirar.map(semAcento));
+  return lista.filter((p) => !fora.has(semAcento(p.trim())));
+}
+
+export async function retirarPalavrasQueBloqueiamCompradores(): Promise<{ retiradas: string[] }> {
+  if (await getConfig(MARCA_RETIRADA_12_12)) return { retiradas: [] };
+  const [rp, rt] = await Promise.all([getConfig(CHAVE_PALAVRAS), getConfig(CHAVE_TERMOS_ANTIGA)]);
+  let retiradas: string[] = [];
+  // Sem lista gravada vale a de fábrica, que não tem nenhuma das cinco.
+  if (rp || rt) {
+    const atual = listaQueVale(rp, rt);
+    const nova = semPalavrasRetiradas(atual);
+    retiradas = atual.filter((p) => !nova.includes(p));
+    if (retiradas.length) await definirFiltroContatos(nova);
+  }
+  await setConfig(MARCA_RETIRADA_12_12, JSON.stringify({ em: new Date().toISOString(), retiradas }));
+  return { retiradas };
 }

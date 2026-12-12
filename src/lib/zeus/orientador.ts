@@ -25,7 +25,7 @@ import { getWaSettings } from "@/lib/whatsapp-settings";
 import { normalizarCoaching, coachingVazio, coachingEstaVazio, dicasParaResposta, type Coaching } from "@/lib/zeus/orientador-coaching";
 import { PERSONA, ESTAGIOS, PERFIS, OBJECOES_VALIDAS, montarPromptOrientador, montarPromptCompacto, montarPromptCoaching } from "@/lib/zeus/orientador-prompt";
 import { validadorDaArea, municipioDaArea } from "@/lib/area-atuacao";
-import { normalizarFatos, mudancasDaNegociacao, marcarVisitaNoRoteiro, FATOS_VAZIOS, type FatosNegociacao } from "@/lib/orientador-fatos";
+import { normalizarFatos, mudancasDaNegociacao, visitaDoRoteiroPeloCrm, FATOS_VAZIOS, type FatosNegociacao } from "@/lib/orientador-fatos";
 import { textoParaPrompt } from "@/lib/orientador-notas";
 import { lerFatosGuardados, somarFatos } from "@/lib/oportunidade-da-conversa";
 import { normalizarPedidos, guardarPedidos, type PedidoOrientador } from "@/lib/orientador-pedidos";
@@ -139,13 +139,19 @@ ${args.estilo ? `\n## Estilo de comunicação do vendedor — COPIE FIELMENTE (g
 }
 
 /**
- * O roteiro reflete o que o vendedor contou ter feito.
- *
- * Fica aqui, e não só no prompt, porque "já visitei" tem de marcar a etapa
- * "Visita" SEMPRE — não só quando a IA lembra de mexer no roteiro.
+ * A etapa "Visita" do roteiro segue o CRM: feita só com visita REALIZADA
+ * (marcada por ele) nos últimos 12 meses. A leitura da IA não marca visita
+ * como feita (12/12, pedido do vendedor) — ver visitaDoRoteiroPeloCrm.
+ * Banco fora do ar: o roteiro fica como a IA mandou, sem marcar nada a mais.
  */
-function comVisitaMarcada(coaching: Coaching, fatos: FatosNegociacao): Coaching {
-  return { ...coaching, roteiro: marcarVisitaNoRoteiro(coaching.roteiro, fatos.visitaRealizada) };
+async function comVisitaDoCrm(clienteId: string, coaching: Coaching): Promise<Coaching> {
+  const umAno = new Date(Date.now() - 365 * 24 * 3600 * 1000);
+  const feita = await db.visita
+    .count({ where: { clienteId, status: "realizada", data: { gte: umAno } } })
+    .then((n) => n > 0)
+    .catch(() => null);
+  if (feita === null) return coaching;
+  return { ...coaching, roteiro: visitaDoRoteiroPeloCrm(coaching.roteiro, feita) };
 }
 
 /**
@@ -389,7 +395,7 @@ export async function gerarAnaliseOrientador(args: {
       oportunidadesPerdidas,
       combinados: soTextos(parsed.combinados),
       pendencias: soTextos(parsed.pendencias),
-      coaching: comVisitaMarcada(normalizarCoaching(parsed), fatosNovos),
+      coaching: normalizarCoaching(parsed),
       alertas,
       conversaEncerrada: parsed.conversaEncerrada === true,
       fatos: fatosNovos,
@@ -423,7 +429,7 @@ export async function gerarAnaliseOrientador(args: {
         contextoCliente: args.contextoCliente,
         notaVendedor: args.notaVendedor,
       });
-      if (c) return { ...analise, coaching: comVisitaMarcada(c, analise.fatos) };
+      if (c) return { ...analise, coaching: c };
     }
     return analise;
   } catch (e) {
@@ -805,7 +811,8 @@ export async function processarOrientador(args: {
 
   // "fatos" NÃO é coluna de OrientadorAnalise: sai do spread e vai para a
   // ficha da negociação logo abaixo. Deixá-lo aqui derrubaria o upsert inteiro.
-  const { alertas, conversaEncerrada, coaching, fatos, pedidos, ...campos } = limparAnalise(analise, midia, args.conv.clienteId);
+  const { alertas, conversaEncerrada, coaching: coachingLido, fatos, pedidos, ...campos } = limparAnalise(analise, midia, args.conv.clienteId);
+  const coaching = await comVisitaDoCrm(args.conv.clienteId, coachingLido);
   const coachingJson = coaching as unknown as Prisma.InputJsonValue;
   await db.orientadorAnalise.upsert({
     where: { clienteId: args.conv.clienteId },
@@ -892,7 +899,8 @@ export async function analisarConversaSemResposta(conversationId: string): Promi
       : "";
     await consumirOrcamentoIA();
     // "fatos" não é coluna de OrientadorAnalise (ver processarOrientador).
-    const { alertas, conversaEncerrada, coaching, fatos, pedidos, ...campos } = limparAnalise(analise, midia, conv.clienteId);
+    const { alertas, conversaEncerrada, coaching: coachingLido, fatos, pedidos, ...campos } = limparAnalise(analise, midia, conv.clienteId);
+    const coaching = await comVisitaDoCrm(conv.clienteId, coachingLido);
     const coachingJson = coaching as unknown as Prisma.InputJsonValue;
     await db.orientadorAnalise.upsert({
       where: { clienteId: conv.clienteId },

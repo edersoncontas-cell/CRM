@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { calcularMarcoPendente } from "@/lib/pos-venda-marcos";
 import { headers } from "next/headers";
 import { db } from "./db";
-import { analisarConversaIA, aprenderTomIA, buscarProspectosIA, gerarFichaTecnicaIA, gerarAplicacoesMaquinaIA, gerarIdeiasPosVendaIA, gerarBattlecardIA, gerarResumoDiferenciaisIA, gerarComparativoCompletoIA, resumirConversaIA, sugerirAbordagemIA, sugerirProximaAcaoIA, llmTexto } from "./ai";
+import { analisarConversaIA, aprenderTomIA, buscarProspectosIA, gerarFichaTecnicaIA, gerarAplicacoesMaquinaIA, gerarIdeiasPosVendaIA, resumirConversaIA, sugerirAbordagemIA, sugerirProximaAcaoIA, llmTexto } from "./ai";
 import { lerDataFaturamento } from "./data-faturamento";
 import { PERIODOS_ORIENTADOR, corteDoPeriodo, type PeriodoOrientador } from "./orientador-periodos";
 import { vincularMunicipio, alimentarNegociacao, registrarVisitaAgenda } from "./zeus/pipeline";
@@ -365,7 +365,10 @@ export async function buscarClientesPorIds(
 
 // ---------- Visitas ----------
 // Registra uma visita ao cliente (data + observação) e marca como visitado.
-export async function adicionarVisita(clienteId: string, formData: FormData) {
+// `porIA`: a visita veio da IA (Cérebro). Ela entra na agenda como agendada,
+// mas NÃO marca o cliente como visitado — visita detectada pela IA não é
+// visita feita (12/12, pedido do vendedor).
+export async function adicionarVisita(clienteId: string, formData: FormData, opcoes?: { porIA?: boolean }) {
   const dataRaw = String(formData.get("data") ?? "");
   if (!dataRaw) return;
   // Campo "data" no formato YYYY-MM-DD + "horario" opcional HH:mm (seletor
@@ -379,6 +382,7 @@ export async function adicionarVisita(clienteId: string, formData: FormData) {
     horario: String(formData.get("horario") ?? "").trim() || null,
     cidade: String(formData.get("cidade") ?? ""),
     observacao: String(formData.get("observacao") ?? ""),
+    marcarVisitado: !opcoes?.porIA,
   });
   revalidatePath(`/clientes/${clienteId}`);
   revalidatePath("/clientes");
@@ -998,7 +1002,6 @@ export async function salvarFichaTecnica(
     },
   });
   revalidatePath("/maquinas/fichas");
-  revalidatePath("/comparativo");
 }
 
 // Preenche a ficha técnica automaticamente com a IA (a partir do conhecimento
@@ -1138,114 +1141,6 @@ export async function preencherFichasVaziasIA(
   }
   revalidatePath("/maquinas/fichas");
   return { ok: true, preenchidas };
-}
-
-// Gera os argumentos de venda (battlecards) comparando minha máquina com os
-// concorrentes da mesma faixa, usando as fichas técnicas. Chamado sob demanda.
-export async function gerarBattlecardsComparativoIA(
-  minhaId: string,
-  concorrentesIds: string[]
-): Promise<{ ok: boolean; cards?: { id: string; texto: string }[]; erro?: string }> {
-  const minha = await db.maquina.findUnique({
-    where: { id: minhaId },
-    select: { marca: true, modelo: true, categoria: true, especificacoes: true, pontosFortes: true },
-  });
-  if (!minha) return { ok: false, erro: "Máquina não encontrada" };
-
-  const concs = await db.maquina.findMany({
-    where: { id: { in: concorrentesIds } },
-    select: { id: true, marca: true, modelo: true, especificacoes: true },
-  });
-
-  try {
-    const cards = await Promise.all(
-      concs.map(async (c) => ({ id: c.id, texto: await gerarBattlecardIA(minha, c) }))
-    );
-    const validos = cards.filter((c) => c.texto.trim());
-    if (validos.length === 0) {
-      return { ok: false, erro: "IA não habilitada. Configure GROQ_API_KEY ou ANTHROPIC_API_KEY." };
-    }
-    return { ok: true, cards: validos };
-  } catch (e) {
-    console.error("Erro nos battlecards:", e);
-    return { ok: false, erro: "Erro ao gerar argumentos" };
-  }
-}
-
-// ---------- Comparativo 2.0 — Notas de conhecimento do vendedor ----------
-export async function criarNotaMaquina(formData: FormData): Promise<{ ok: boolean; erro?: string }> {
-  const maquinaId = String(formData.get("maquinaId") ?? "");
-  const concorrenteId = String(formData.get("concorrenteId") ?? "") || null;
-  const texto = String(formData.get("texto") ?? "").trim();
-  if (!maquinaId || !texto) return { ok: false, erro: "Máquina e texto são obrigatórios." };
-  await db.notaMaquina.create({ data: { maquinaId, concorrenteId, texto } });
-  revalidatePath("/comparativo");
-  return { ok: true };
-}
-
-export async function editarNotaMaquina(id: string, texto: string): Promise<{ ok: boolean }> {
-  const t = texto.trim();
-  if (!t) return { ok: false };
-  await db.notaMaquina.update({ where: { id }, data: { texto: t } }).catch(() => {});
-  revalidatePath("/comparativo");
-  return { ok: true };
-}
-
-export async function excluirNotaMaquina(id: string): Promise<{ ok: boolean }> {
-  await db.notaMaquina.delete({ where: { id } }).catch(() => {});
-  revalidatePath("/comparativo");
-  return { ok: true };
-}
-
-// Resumo de diferenciais COM benefício prático — alimentado pelas fichas
-// técnicas + notas do vendedor da(s) máquina(s) envolvidas. Nunca inventa specs.
-export async function gerarResumoDiferenciaisAction(
-  minhaId: string,
-  concorrentesIds: string[]
-): Promise<{ ok: boolean; texto?: string; erro?: string }> {
-  const minha = await db.maquina.findUnique({
-    where: { id: minhaId },
-    select: { marca: true, modelo: true, especificacoes: true, pontosFortes: true, diferenciais: true, argumentos: true },
-  });
-  if (!minha) return { ok: false, erro: "Máquina não encontrada" };
-
-  const [concs, notas] = await Promise.all([
-    db.maquina.findMany({ where: { id: { in: concorrentesIds } }, select: { id: true, marca: true, modelo: true, especificacoes: true } }),
-    db.notaMaquina.findMany({
-      where: { maquinaId: minhaId, OR: [{ concorrenteId: null }, { concorrenteId: { in: concorrentesIds } }] },
-      orderBy: { criadoEm: "desc" },
-    }),
-  ]);
-
-  const texto = await gerarResumoDiferenciaisIA(minha, concs, notas.map((n) => n.texto));
-  if (!texto.trim()) return { ok: false, erro: "IA não habilitada. Configure GROQ_API_KEY ou ANTHROPIC_API_KEY." };
-  return { ok: true, texto };
-}
-
-// Comparativo profissional completo multi-concorrente — evolução do
-// "Gerar argumentos com IA" (battlecards), aceita múltiplos concorrentes.
-export async function gerarComparativoCompletoAction(
-  minhaId: string,
-  concorrentesIds: string[]
-): Promise<{ ok: boolean; texto?: string; erro?: string }> {
-  const minha = await db.maquina.findUnique({
-    where: { id: minhaId },
-    select: { marca: true, modelo: true, especificacoes: true, pontosFortes: true, diferenciais: true, argumentos: true, imagemUrl: true },
-  });
-  if (!minha) return { ok: false, erro: "Máquina não encontrada" };
-  if (concorrentesIds.length === 0) return { ok: false, erro: "Selecione ao menos um concorrente." };
-
-  const [concs, notas] = await Promise.all([
-    db.maquina.findMany({ where: { id: { in: concorrentesIds } }, select: { id: true, marca: true, modelo: true, especificacoes: true } }),
-    db.notaMaquina.findMany({
-      where: { maquinaId: minhaId, OR: [{ concorrenteId: null }, { concorrenteId: { in: concorrentesIds } }] },
-      orderBy: { criadoEm: "desc" },
-    }),
-  ]);
-
-  const texto = await gerarComparativoCompletoIA(minha, concs, notas.map((n) => n.texto));
-  if (!texto.trim()) return { ok: false, erro: "IA não habilitada. Configure GROQ_API_KEY ou ANTHROPIC_API_KEY." };
-  return { ok: true, texto };
 }
 
 // ---------- Alertas ----------

@@ -1,10 +1,10 @@
 import { db } from "@/lib/db";
+import { SEM_DEMANDA_DE_POSVENDA } from "@/lib/central-alertas-regra";
 import { garantirManutencaoSeNecessario } from "@/lib/manutencao";
 import { CerebroGrafo, type NoGrafo } from "@/components/CerebroGrafo";
-import { PainelRelatorio, PainelRadar, PainelMemoria } from "@/components/CentralCerebro";
+import { PainelRelatorio, PainelMemoria } from "@/components/CentralCerebro";
 import { SESSOES } from "@/lib/cerebro/sessoes";
 import { lerRelatorios } from "@/lib/cerebro/relatorio-diario";
-import { listarIdeias } from "@/lib/cerebro/radar";
 import { buscarMemoriasAction } from "@/lib/cerebro/acoes";
 import { lerParametros } from "@/lib/parametros";
 import { iaHabilitada } from "@/lib/ai";
@@ -34,7 +34,7 @@ async function contagens(): Promise<Record<string, { total: number; rotulo: stri
     db.whatsAppConversation.count({ where: { isGroup: false, lastMessageAt: { gte: inicioSemana } } }),
     db.visita.count({ where: { data: { gte: hoje, lt: new Date(amanha.getTime() + 6 * 86_400_000) } } }),
     db.alerta.count({ where: { resolvido: false } }),
-    db.tarefaKanban.count({ where: { coluna: "demandas" } }),
+    db.tarefaKanban.count({ where: { coluna: "demandas", ...SEM_DEMANDA_DE_POSVENDA } }),
     db.postMarketing.count().catch(() => 0),
     db.maquina.count({ where: { proprio: true } }),
     db.negociacao.count({ where: { status: "ganha" } }),
@@ -128,10 +128,9 @@ export default async function CerebroPage({ searchParams }: { searchParams?: { a
 
   await garantirManutencaoSeNecessario();
 
-  const [numeros, relatorios, ideias, memorias, audits, parametros, regras, aprendizado] = await Promise.all([
+  const [numeros, relatorios, memorias, audits, parametros, regras, aprendizado] = await Promise.all([
     contagens().catch(() => ({}) as Record<string, { total: number; rotulo: string }>),
     lerRelatorios(14).catch(() => []),
-    listarIdeias(undefined, 40).catch(() => []),
     buscarMemoriasAction("", 10).catch(() => []),
     db.auditLog.findMany({
       orderBy: { criadoEm: "desc" },
@@ -158,19 +157,19 @@ export default async function CerebroPage({ searchParams }: { searchParams?: { a
         <CerebroGrafo nos={nos} />
       </div>
 
-      {/* Os três cards têm a MESMA altura, a do mais alto da linha.
+      {/* Os cards têm a MESMA altura, a do mais alto da linha.
 
           Antes havia um items-start aqui, para cada card ficar do tamanho do
           próprio conteúdo. Na prática isso deixava o "Relatório do fim do dia"
-          — que é curto — com um vão escuro embaixo, ao lado de dois cards
-          altos: três caixas desalinhadas em vez de uma linha.
+          — que é curto — com um vão escuro embaixo, ao lado de cards altos:
+          caixas desalinhadas em vez de uma linha. O radar de inovação saiu
+          (pedido do vendedor): ficam dois cards, meio a meio.
 
           A altura igual sozinha só mudaria o vão de lugar (ficaria dentro do
           card curto); quem resolve é a lista de dentro, que agora estica para
           ocupar a sobra — ver quadroRolagem em CentralCerebro.tsx. */}
-      <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <PainelRelatorio inicial={relatorios} />
-        <PainelRadar inicial={ideias} />
         <PainelMemoria inicial={memorias} />
       </div>
 

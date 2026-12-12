@@ -3,7 +3,7 @@
 // Módulo PURO (sem banco): a Central Inteligente desenha o grafo a partir
 // daqui e só pede ao banco a CONTAGEM de cada sessão.
 //
-// Uma sessão nova do CRM entra aqui e aparece no grafo, no radar de inovação
+// Uma sessão nova do CRM entra aqui e aparece no grafo
 // e no relatório sem precisar mexer no desenho.
 
 export type SessaoCerebro = {

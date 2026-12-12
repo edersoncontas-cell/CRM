@@ -1,11 +1,12 @@
 // Demandas: a lista única de tarefas do vendedor. Junta o que ele anota à
-// mão com o que o CRM gera sozinho (próxima ação do Orientador,
-// marco de pós-venda vencido, próxima ação do Orientador aceita, tarefa do
-// Cérebro), tudo com prazo, prioridade, cliente e cidade. Sem colunas de
+// mão com o que o CRM gera sozinho (próxima ação do Orientador aceita,
+// tarefa do Cérebro — o marco de pós-venda saiu em 12/12 e fica só nos
+// Alertas), tudo com prazo, prioridade, cliente e cidade. Sem colunas de
 // Kanban: a organização é por prazo (atrasadas, hoje, esta semana, depois).
 
 import { db } from "@/lib/db";
 import { inicioDoDiaBrasilia } from "@/lib/utils";
+import { SEM_DEMANDA_DE_POSVENDA } from "@/lib/central-alertas-regra";
 
 export type ItemChecklist = { t: string; d: boolean };
 export type Prioridade = "alta" | "normal" | "baixa";
@@ -48,7 +49,10 @@ export type DemandaDTO = {
 export type GrupoDemandas = { id: "atrasadas" | "hoje" | "semana" | "depois" | "sem_prazo" | "concluidas"; titulo: string; itens: DemandaDTO[] };
 
 export async function listarDemandas(): Promise<{ grupos: GrupoDemandas[]; abertas: number; atrasadas: number; hoje: number }> {
+  // Sem as de pós-venda: desde 12/12 o pós-venda vive só na Central de
+  // alertas. As antigas ficam no banco, só não aparecem aqui.
   const tarefas = await db.tarefaKanban.findMany({
+    where: SEM_DEMANDA_DE_POSVENDA,
     orderBy: [{ ordem: "asc" }, { dueDate: "asc" }, { criadoEm: "desc" }],
     include: { cliente: { select: { nome: true } } },
     take: 400,

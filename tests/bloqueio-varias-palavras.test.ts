@@ -10,9 +10,10 @@
 
 import { describe, it, expect } from "vitest";
 import { motivoBloqueioComListas } from "@/lib/utils";
+import { semPalavrasRetiradas, PALAVRAS_RETIRADAS_12_12 } from "@/lib/filtro-contatos";
 
-// A lista real do vendedor, como está no card de Configurações.
-const PALAVRAS = [
+// A lista real do vendedor, como estava no card de Configurações em 01/10.
+const LISTA_DE_01_10 = [
   "banco", "cnh", "bcnh", "pme", "dynapac", "iron", "helpcar", "croma",
   "daycoval", "itau", "banestes", "contabilidade", "contábeis", "contabil",
   "contador", "escritório", "financeiro", "pneus", "oficina", "bradesco",
@@ -20,6 +21,9 @@ const PALAVRAS = [
   "prefeitura", "crm", "central", "new holland", "credito", "consultoria",
   "transportadora", "frete",
 ];
+// E como fica depois de 12/12: sem prefeitura, transportadora, frete, brasil
+// e central, que barravam comprador de verdade.
+const PALAVRAS = semPalavrasRetiradas(LISTA_DE_01_10);
 // Desde 01/10 não há mais lista de pedaços: só estas palavras inteiras.
 const motivo = (nome: string) => motivoBloqueioComListas(nome, [], PALAVRAS);
 
@@ -46,7 +50,7 @@ describe("o que já funcionava continua igual", () => {
     expect(motivo("Banco do Brasil")).toBe("banco");
     expect(motivo("Contabilidade Silva")).toBe("contabilidade");
     expect(motivo("Hotel Center Guarapari")).toBe("hotel");
-    expect(motivo("Prefeitura de Linhares")).toBe("prefeitura");
+    expect(motivo("Escritório Silva")).toBe("escritório");
   });
 
   it("e não pega quem só se parece", () => {
@@ -79,5 +83,34 @@ describe("a trava contra a lista mal preenchida continua de pé", () => {
     expect(motivoBloqueioComListas("PME Máquinas", [], ["pme"])).toBe("pme");
     // "a bc" tem 3 letras somando as palavras: passa no mínimo.
     expect(motivoBloqueioComListas("A BC Ltda", [], ["a bc"])).toBe("a bc");
+  });
+});
+
+describe("12/12: palavras que barravam comprador de verdade", () => {
+  it("prefeitura, transportadora, frete, brasil e central saem da lista", () => {
+    expect(PALAVRAS).toHaveLength(LISTA_DE_01_10.length - 5);
+    for (const p of PALAVRAS_RETIRADAS_12_12) expect(PALAVRAS).not.toContain(p);
+  });
+
+  it("e os compradores que elas barravam passam", () => {
+    expect(motivo("Prefeitura de Linhares")).toBeNull();
+    expect(motivo("Transportadora Rio Doce")).toBeNull();
+    expect(motivo("Zé do Frete")).toBeNull();
+    expect(motivo("Brasil Pavimentação")).toBeNull();
+    expect(motivo("Central Terraplenagem")).toBeNull();
+  });
+
+  it("o resto da lista continua pegando", () => {
+    expect(motivo("Banco do Brasil")).toBe("banco");
+    expect(motivo("Hotel Central")).toBe("hotel");
+    expect(motivo("New Holland Vitória")).toBe("new holland");
+  });
+
+  it("acento e caixa não salvam a palavra retirada", () => {
+    expect(semPalavrasRetiradas(["Prefeitura", "BRASIL", " central ", "banco"])).toEqual(["banco"]);
+  });
+
+  it("lista sem nenhuma das cinco fica igual", () => {
+    expect(semPalavrasRetiradas(["banco", "hotel"])).toEqual(["banco", "hotel"]);
   });
 });

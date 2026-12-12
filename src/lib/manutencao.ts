@@ -12,6 +12,7 @@ import { lerMarca, marcaDeFalha, deveRodar } from "@/lib/manutencao-retentativa"
 import { aplicarMigracoes, limparMunicipiosInventados, limparTelefonesFalsos, marcarVinculosManuaisAntigos, reestruturarFunilOportunidade, pararEnviosEmMassa } from "@/lib/migrations";
 import { garantirRegioes } from "@/lib/regioes";
 import { limparContatosIndesejados } from "@/lib/contatos-bloqueados";
+import { retirarPalavrasQueBloqueiamCompradores } from "@/lib/filtro-contatos";
 import { aplicarCorteInicialWhatsApp } from "@/lib/whatsapp-corte";
 import { garantirColunasFunil } from "@/lib/actions";
 import { garantirMaquinasNovas } from "@/lib/maquinas-garantidas";
@@ -111,7 +112,12 @@ import { garantirFichasVerificadas } from "@/lib/fichas-verificadas";
 // botão, e o que o Orientador leu vai junto.
 //
 // v47: Negociacao.checklist — a lista de tarefas de cada card do funil.
-export const CHAVE_MANUTENCAO = "manutencao.v47";
+//
+// v48: sem coluna nova. Tira da lista de bloqueio, UMA vez, as palavras que
+// barravam comprador de verdade (prefeitura, transportadora, frete, brasil,
+// central) — lib/filtro-contatos.ts. Barato: duas leituras e uma escrita em
+// Configuracao.
+export const CHAVE_MANUTENCAO = "manutencao.v48";
 
 export type EtapaManutencao = { etapa: string; ok: boolean; erro?: string };
 
@@ -123,6 +129,9 @@ export async function rodarManutencao(): Promise<EtapaManutencao[]> {
     ["Migrações de schema", aplicarMigracoes],
     ["Parar envios em massa (trava geral do WhatsApp)", pararEnviosEmMassa],
     ["Regiões e municípios", garantirRegioes],
+    // ANTES da limpeza: senão ela apagaria de novo o comprador que a palavra
+    // retirada ainda pegava.
+    ["Lista de bloqueio sem prefeitura, transportadora, frete, brasil e central", async () => { await retirarPalavrasQueBloqueiamCompradores(); }],
     ["Limpeza de contatos bloqueados (contabilidade, bancos, hotéis…)", async () => { await limparContatosIndesejados(); }],
     ["Data de corte do WhatsApp (conversas antigas)", async () => { await aplicarCorteInicialWhatsApp(); }],
     ["Colunas do funil de negociações", async () => { await garantirColunasFunil(); }],

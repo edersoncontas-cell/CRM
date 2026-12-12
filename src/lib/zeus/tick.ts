@@ -21,8 +21,8 @@ import { iaHabilitada, llmTexto } from "@/lib/ai";
 import { acharOuCriarConversa, inserirMensagem } from "@/lib/whatsapp-store";
 import { inicioDoDiaBrasilia } from "@/lib/utils";
 import { calcularRitmoMetas } from "@/lib/metas";
-import { garantirDemandaAutomatica } from "@/lib/demandas";
-import { listarClientesPosVenda } from "@/lib/actions";
+import { criarCategorizadorColunas, ehFunilAberto } from "@/lib/pipeline";
+import { TIPOS_DA_NEGOCIACAO } from "@/lib/central-alertas-regra";
 import { anotarEsfriandoDoDia } from "@/lib/piloto";
 
 const HORA = 60 * 60 * 1000;
@@ -283,12 +283,34 @@ async function criarAlertaSeNovo(clienteId: string, tipo: string, mensagem: stri
 async function alertasComerciais(): Promise<number> {
   let criados = 0;
 
+  // Negociação DE PÉ = status aberta numa coluna de funil aberto. Status
+  // "aberta" sozinho não basta: o card que foi para FATURADO pode continuar
+  // "aberta" até alguém fechar. Vendida, faturada ou perdida não gera alerta.
+  const colunas = await db.colunaFunil.findMany({ select: { titulo: true, papel: true, probabilidade: true } });
+  const categorizar = criarCategorizadorColunas(colunas);
+  const dePe = (n: { estagio: string }) => ehFunilAberto(categorizar(n.estagio));
+
+  // E o alerta que já existia de uma negociação que fechou depois sai como
+  // resolvido (nada é apagado). Sem isto ele ficaria aberto para sempre: o
+  // "já existe" de criarAlertaSeNovo impede o novo, e ninguém mais resolveria
+  // o velho.
+  try {
+    const abertas = await db.negociacao.findMany({ where: { status: "aberta" }, select: { clienteId: true, estagio: true } });
+    const comNegocioDePe = Array.from(new Set(abertas.filter(dePe).map((n) => n.clienteId)));
+    await db.alerta.updateMany({
+      where: { resolvido: false, tipo: { in: [...TIPOS_DA_NEGOCIACAO] }, clienteId: { notIn: comNegocioDePe } },
+      data: { resolvido: true },
+    });
+  } catch (e) {
+    console.error("[zeus-tick] alertas de negociação encerrada:", e);
+  }
+
   // Cliente esfriando: negociação aberta sem contato há 10+ dias.
-  const esfriando = await db.negociacao.findMany({
+  const esfriando = (await db.negociacao.findMany({
     where: { status: "aberta", ultimoContato: { lt: new Date(Date.now() - 10 * DIA) } },
     include: { cliente: { select: { nome: true } } },
     take: 50,
-  });
+  })).filter(dePe);
   for (const neg of esfriando) {
     const dias = neg.ultimoContato ? Math.floor((Date.now() - neg.ultimoContato.getTime()) / DIA) : 999;
     const severidade = dias >= 30 ? "alta" : dias >= 20 ? "media" : "baixa";
@@ -308,11 +330,11 @@ async function alertasComerciais(): Promise<number> {
   }
 
   // Concorrente citado recentemente.
-  const comConcorrente = await db.negociacao.findMany({
+  const comConcorrente = (await db.negociacao.findMany({
     where: { status: "aberta", concorrenteMencionado: { not: null }, ultimoContato: { gte: new Date(Date.now() - 3 * DIA) } },
     include: { cliente: { select: { nome: true } } },
     take: 50,
-  });
+  })).filter(dePe);
   for (const neg of comConcorrente) {
     if (await criarAlertaSeNovo(neg.clienteId, "concorrente", `${neg.cliente.nome} mencionou o concorrente ${neg.concorrenteMencionado}.`, 0, "media")) criados++;
   }
@@ -338,21 +360,11 @@ async function alertasComerciais(): Promise<number> {
     console.error("[zeus-tick] metas:", e);
   }
 
-  // Pós-venda: marco vencido vira demanda (uma por cliente e marco).
-  try {
-    const posVenda = await listarClientesPosVenda();
-    for (const p of posVenda.filter((x) => x.marcoPendente).slice(0, 40)) {
-      const r = await garantirDemandaAutomatica({
-        chave: `posvenda:${p.clienteId}:${p.marcoPendente!.tipo}`,
-        titulo: `Pós-venda ${p.marcoPendente!.label}: ligar para ${p.nome}${p.maquina ? ` (${p.maquina})` : ""}`,
-        descricao: "Perguntar da máquina, horímetro, revisão e se tem alguém para indicar. Registrar o contato na Central de alertas.",
-        clienteId: p.clienteId, cidade: p.municipio ?? null, dueDate: new Date(), prioridade: "normal", origem: "posvenda",
-      });
-      if (r.criada) criados++;
-    }
-  } catch (e) {
-    console.error("[zeus-tick] pós-venda → demandas:", e);
-  }
+  // Pós-venda: NÃO vira mais demanda (12/12, pedido do vendedor: "o
+  // pós-venda fica só nos Alertas, sem repetição"). O marco vencido aparece no
+  // grupo "Pós-venda" da Central. A demanda repetia o mesmo cliente — e, como
+  // só conferia contra demanda ABERTA, concluir a demanda sem registrar o
+  // contato fazia o robô criar outra igual no tick seguinte.
 
   // Aguardando resposta há mais de 4h.
   const aguardandoHaTempo = await db.cliente.findMany({

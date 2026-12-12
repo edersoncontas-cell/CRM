@@ -34,7 +34,7 @@ export const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
 // Flash-Lite primeiro. No plano GRATUITO, que é o que o vendedor usa, ele dá
 // ~500 chamadas/dia contra ~20 do Flash (set/2026) — e o Orientador roda a
 // cada mensagem. No pago, custa um terço do Flash.
-// CHAT e RADAR (26 ferramentas, busca do Google, volume baixo): Flash
+// CHAT (26 ferramentas, busca do Google, volume baixo): Flash
 // primeiro — ali a qualidade pesa mais que a cota.
 // Os "-latest" são apelidos que o Google aponta sempre para o modelo atual:
 // última rede, caso os nomes acima mudem antes de o código mudar.

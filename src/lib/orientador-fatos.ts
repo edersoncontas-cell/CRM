@@ -292,3 +292,33 @@ export function normalizarObservacao(valor: unknown): string | null {
   if (!v || GENERICO.test(semAcento(v))) return null;
   return v.slice(0, 240);
 }
+
+/**
+ * A etapa "Visita" do roteiro pelo que está no CRM, não pelo que a IA leu.
+ *
+ * 12/12, pedido do vendedor: "visitas detectadas pela IA: não marcar como
+ * feitas automaticamente". A IA lia "já fui lá" na conversa (ou achava que
+ * leu) e o roteiro dava a visita como feita sozinho. Agora a etapa só fica
+ * "feito" quando há visita REALIZADA no CRM — a que ele marcou com ✓ em
+ * Visitas, no lembrete do dia ou no modo sem sinal. Sem ela, uma etapa
+ * "Visita" que a IA marcou como feita volta a pendente.
+ */
+export function visitaDoRoteiroPeloCrm<T extends { etapa: string; status: string }>(
+  roteiro: T[],
+  visitaRealizadaNoCrm: boolean,
+): T[] {
+  if (visitaRealizadaNoCrm) return marcarVisitaNoRoteiro(roteiro, true);
+  let mexeu = false;
+  const novo = roteiro.map((e) => {
+    if (e.status !== "feito" || !/visita/i.test(semAcento(e.etapa))) return e;
+    mexeu = true;
+    return { ...e, status: "depois" };
+  });
+  if (!mexeu) return roteiro;
+  // Ninguém em "agora"? A primeira etapa ainda não feita passa a ser.
+  if (!novo.some((e) => e.status === "agora")) {
+    const i = novo.findIndex((e) => e.status !== "feito");
+    if (i >= 0) novo[i] = { ...novo[i], status: "agora" };
+  }
+  return novo as T[];
+}

@@ -12,6 +12,7 @@ import { calcularRitmoMetas } from "@/lib/metas";
 import { criarCategorizadorColunas, ehFunilAberto } from "@/lib/pipeline";
 import { estaResolvido, chaveEstavel } from "@/lib/alerta-chave";
 import { posVendaVoltou } from "@/lib/pos-venda-marcos";
+import { alertasQueValem, tirarRepetidos, SEM_DEMANDA_DE_POSVENDA, TIPOS_DA_NEGOCIACAO } from "@/lib/central-alertas-regra";
 
 export type SeveridadeAlerta = "alta" | "media" | "baixa";
 
@@ -32,6 +33,9 @@ export type ItemCentral = {
   // Cliente ligado ao item (quando há): o "Resolvido" some até o cliente
   // mandar mensagem nova.
   clienteId?: string | null;
+  // Só nos alertas do ZEUS: o tipo (esfriando, concorrente…), para tirar o
+  // repetido de outro grupo (lib/central-alertas-regra.ts).
+  tipoAlerta?: string;
 };
 
 // Descobre o cliente de um item pelo href (/clientes/<id>) quando o grupo não
@@ -99,8 +103,10 @@ export async function listarCentralAlertas(): Promise<{ grupos: GrupoCentral[]; 
       orderBy: { data: "asc" },
       include: { cliente: { select: { nome: true, telefone: true, municipio: { select: { nome: true } } } } },
     }),
+    // Sem as de pós-venda: o pós-venda tem grupo próprio aqui (abaixo), e a
+    // demanda dele era o mesmo cliente cobrado duas vezes.
     db.tarefaKanban.findMany({
-      where: { dueDate: { lt: amanha }, coluna: { not: "demandas_concluida" } },
+      where: { dueDate: { lt: amanha }, coluna: { not: "demandas_concluida" }, ...SEM_DEMANDA_DE_POSVENDA },
       orderBy: { dueDate: "asc" },
       take: 50,
       include: { cliente: { select: { nome: true } } },
@@ -143,6 +149,16 @@ export async function listarCentralAlertas(): Promise<{ grupos: GrupoCentral[]; 
     return !posVendaVoltou(i.posVenda, quando);
   };
   const precisamDeVisita = negAbertas.filter((n) => ehFunilAberto(categorizar(n.estagio)));
+
+  // Alerta de negociação ("esfriando", "concorrente") só de quem tem uma DE
+  // PÉ: status aberta e coluna de funil aberto. Vendida, faturada ou perdida
+  // não é mais negociação para cobrar.
+  const clientesDosAlertas = Array.from(new Set(alertas.filter((a) => (TIPOS_DA_NEGOCIACAO as readonly string[]).includes(a.tipo)).map((a) => a.clienteId)));
+  const negDosAlertas = clientesDosAlertas.length
+    ? await db.negociacao.findMany({ where: { status: "aberta", clienteId: { in: clientesDosAlertas } }, select: { clienteId: true, estagio: true } })
+    : [];
+  const clientesComNegocioDePe = new Set(negDosAlertas.filter((n) => ehFunilAberto(categorizar(n.estagio))).map((n) => n.clienteId));
+  const alertasValidos = alertasQueValem(alertas, clientesComNegocioDePe);
   const diasSem = (d: Date | null) => (d ? Math.floor((Date.now() - d.getTime()) / (24 * HORA)) : null);
   const catorzeDias = new Date(Date.now() - 14 * 24 * HORA);
   const [alertasRecentes, telefones] = await Promise.all([
@@ -227,10 +243,12 @@ export async function listarCentralAlertas(): Promise<{ grupos: GrupoCentral[]; 
     {
       id: "comerciais",
       titulo: "Alertas comerciais do ZEUS",
-      descricao: "Negociação esfriando, visita amanhã, concorrente citado, cliente aguardando resposta. Marque como resolvido depois de agir.",
-      itens: alertas.map((a) => ({
+      descricao: "Negociação esfriando e concorrente citado (só de negociação em andamento) e os avisos do Orientador. Marque como resolvido depois de agir.",
+      itens: alertasValidos.map((a) => ({
         id: `alerta:${a.id}`,
         alertaId: a.id,
+        tipoAlerta: a.tipo,
+        clienteId: a.clienteId,
         titulo: `${ROTULO_TIPO_ALERTA[a.tipo] ?? a.tipo}: ${a.cliente.nome}`,
         clienteNome: a.cliente.nome,
         telefone: a.cliente.telefone,
@@ -356,10 +374,12 @@ export async function listarCentralAlertas(): Promise<{ grupos: GrupoCentral[]; 
 
   // Itens resolvidos pelo vendedor saem da relação (e cada item leva o
   // clienteId para o "Resolvido" saber quando reabrir).
-  const grupos: GrupoCentral[] = gruposBrutos.map((g) => ({
+  // Por último, o mesmo cliente não aparece em dois grupos para o mesmo
+  // assunto (lib/central-alertas-regra.ts: tirarRepetidos).
+  const grupos: GrupoCentral[] = tirarRepetidos(gruposBrutos.map((g) => ({
     ...g,
     itens: g.itens.filter((i) => !resolvido(i)).map((i) => ({ ...i, clienteId: i.clienteId ?? clienteIdDoItem(i) })),
-  }));
+  })));
   const todos = grupos.flatMap((g) => g.itens);
 
   // Contagem de criados/resolvidos por dia nos últimos 14 dias (vira os dois

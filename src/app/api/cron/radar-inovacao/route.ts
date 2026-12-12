@@ -1,17 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cronAutorizado } from "@/lib/whatsapp-settings";
-import { tocarHeartbeat } from "@/lib/zeus/estado";
-import { rodarRadarInovacao } from "@/lib/cerebro/radar";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
 
-// Fim do dia: o Cérebro sai pelo mundo atrás de novidade que melhore alguma
-// sessão do CRM e guarda a relação (melhoria, benefício, ganho) para o
-// vendedor escolher o que aplicar.
+// O radar de inovação saiu do CRM a pedido do vendedor (a tela e a pesquisa
+// noturna, que gastava IA). O endereço continua respondendo — "as rotas ficam
+// como estão" — para um agendador externo antigo não receber erro, mas não
+// faz mais nada: nem pesquisa, nem IA, nem banco.
 export async function GET(req: NextRequest) {
   if (!cronAutorizado(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  await tocarHeartbeat("radar-inovacao");
-  const r = await rodarRadarInovacao();
-  return NextResponse.json(r);
+  return NextResponse.json({ ok: true, desligado: true, motivo: "O radar de inovação foi retirado do CRM." });
 }

@@ -619,7 +619,7 @@ const adicionarVisita: CerebroTool = {
     const fd = new FormData();
     fd.set("data", s(input.data));
     fd.set("observacao", s(input.observacao));
-    await actions.adicionarVisita(clienteId, fd);
+    await actions.adicionarVisita(clienteId, fd, { porIA: true });
     await registrarAudit({
       acao: "visita_detectada", origem: "cerebro",
       descricao: `Cérebro agendou visita para ${s(input.data)}.`,

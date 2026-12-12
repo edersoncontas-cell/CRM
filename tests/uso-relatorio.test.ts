@@ -91,7 +91,7 @@ describe("resumo", () => {
     { dia: "2026-10-30", hora: 8, tela: TELA_ENTRADA, aparelho: "pc", aberturas: 4, segundos: 0 },
     { dia: "2026-11-03", hora: 9, tela: "/visitas", aparelho: "celular", aberturas: 3, segundos: 120 },
     { dia: "2026-11-02", hora: 8, tela: "/dashboard", aparelho: "pc", aberturas: 5, segundos: 600 },
-    { dia: "2026-09-01", hora: 8, tela: "/comparativo", aparelho: "pc", aberturas: 1, segundos: 10 },
+    { dia: "2026-09-01", hora: 8, tela: "/calculadora", aparelho: "pc", aberturas: 1, segundos: 10 },
   ];
   const r = resumirUso(linhas, hoje, MENU, "2026-08-20");
 
@@ -103,7 +103,7 @@ describe("resumo", () => {
   it("entrada não vira tela; telas do menu aparecem mesmo zeradas", () => {
     expect(r.telas.find((t) => t.href === TELA_ENTRADA)).toBeUndefined();
     expect(r.telas[0].href).toBe("/dashboard");
-    const comp = r.telas.find((t) => t.href === "/comparativo")!;
+    const comp = r.telas.find((t) => t.href === "/calculadora")!;
     expect(comp.aberturas30).toBe(0);
     expect(comp.ultimoUso).toBe("2026-09-01");
     expect(r.telas.find((t) => t.href === "/academia")!.ultimoUso).toBeNull();

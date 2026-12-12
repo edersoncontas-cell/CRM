@@ -1,27 +1,26 @@
 "use client";
 
-// Painéis da Central Inteligente: o relatório do fim do dia, o radar de
-// inovação e a memória do Cérebro (ensinar e procurar). Cada painel fala com
+// Painéis da Central Inteligente: o relatório do fim do dia e a memória do
+// Cérebro (ensinar e procurar). O radar de inovação saiu a pedido do vendedor. Cada painel fala com
 // as ações de servidor em lib/cerebro/acoes.ts.
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import {
-  FileText, Send, RefreshCw, Loader2, Radar, Check, X, Lightbulb, BookOpen, Search, Trash2, ExternalLink, Sparkles, ChevronDown,
+  FileText, Send, RefreshCw, Loader2, BookOpen, Search, Trash2, ExternalLink, Sparkles, ChevronDown,
 } from "lucide-react";
 import {
-  gerarRelatorioHojeAction, enviarRelatorioHojeAction, rodarRadarAction, definirStatusIdeiaAction,
+  gerarRelatorioHojeAction, enviarRelatorioHojeAction,
   ensinarCerebroAction, buscarMemoriasAction, esquecerMemoriaAction, type Memoria,
 } from "@/lib/cerebro/acoes";
 import type { RelatorioGerado } from "@/lib/cerebro/relatorio-diario";
-import type { IdeiaRadar } from "@/lib/cerebro/radar";
 import { SESSOES } from "@/lib/cerebro/sessoes";
 // PADRÃO dos cards: toda lista mora dentro de um quadro de altura fixa e
 // rola por dentro dele. O card passa a ter tamanho previsível, não importa
 // quantos itens cheguem — a página inteira para de crescer.
 //
 // Isto substituiu o "ver mais": contar ITENS não resolvia, porque aqui cada
-// item é alto (título, sessão, ganho, link). Cinco ideias do Radar já davam
+// item é alto (título, sessão, ganho, link). Cinco itens altos já davam
 // mais de mil pixels de card, e a página continuava enorme. O que precisa
 // ser limitado é a ALTURA, não a quantidade.
 //
@@ -169,81 +168,6 @@ export function PainelRelatorio({ inicial }: { inicial: RelatorioGerado[] }) {
             <pre className="mt-2 whitespace-pre-wrap rounded-xl p-3 text-[11px] leading-relaxed text-slate-300" style={{ background: "#0b1119" }}>{atual.resumo}</pre>
           </details>
         </>
-      )}
-    </section>
-  );
-}
-
-// ── Radar de inovação ──────────────────────────────────────────────────────
-const COR_ESFORCO: Record<string, string> = { baixo: "#34d399", medio: "#ffcb2d", alto: "#fb923c" };
-
-export function PainelRadar({ inicial }: { inicial: IdeiaRadar[] }) {
-  const [ideias, setIdeias] = useState(inicial);
-  const [aviso, setAviso] = useState<string | null>(null);
-  const [ocupado, start] = useTransition();
-
-  function rodar() {
-    setAviso(null);
-    start(async () => {
-      const r = await rodarRadarAction();
-      if (!r.ok) { setAviso(r.erro ?? "A pesquisa não voltou nada desta vez."); return; }
-      setAviso(r.novas ? `${r.novas} ideia(s) nova(s).` : "Nada novo desta vez — o que existia já estava na lista.");
-      if (r.novas) location.reload();
-    });
-  }
-
-  function marcar(id: string, status: IdeiaRadar["status"]) {
-    setIdeias((lista) => lista.map((i) => (i.id === id ? { ...i, status } : i)));
-    void definirStatusIdeiaAction(id, status);
-  }
-
-  const visiveis = ideias.filter((i) => i.status !== "descartada");
-
-  return (
-    <section className="flex h-full flex-col rounded-2xl p-4" style={painel}>
-      <Cabecalho
-        icone={<Radar size={18} style={{ color: "#38bdf8" }} />}
-        titulo="Radar de inovação"
-        sub="Toda noite o Cérebro procura no mundo o que pode deixar cada sessão melhor, e traz a melhoria, o ganho e o esforço."
-        acao={
-          <button onClick={rodar} disabled={ocupado} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-200 disabled:opacity-60" style={{ background: "rgba(255,255,255,0.07)" }}>
-            {ocupado ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Procurar agora
-          </button>
-        }
-      />
-      {aviso && <p className="mb-2 text-[11px] text-slate-400">{aviso}</p>}
-      {visiveis.length === 0 ? (
-        <p className="text-xs text-slate-500">Nenhuma ideia ainda. A pesquisa roda sozinha no fim do dia.</p>
-      ) : (
-        <ul className={`space-y-2 ${quadroRolagem}`}>
-          {visiveis.map((i) => (
-            <li key={i.id} className="rounded-xl p-3" style={{ background: "rgba(255,255,255,0.04)", borderLeft: `3px solid ${COR_ESFORCO[i.esforco] ?? "#ffcb2d"}` }}>
-              <div className="flex items-start gap-2">
-                <Lightbulb size={14} className="mt-0.5 shrink-0" style={{ color: COR_ESFORCO[i.esforco] ?? "#ffcb2d" }} />
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-black text-white">{i.titulo}</div>
-                  <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                    {i.sessaoNome} · esforço {i.esforco} {i.status === "aplicar" && <span className="text-emerald-400">· marcada para aplicar</span>}
-                    {i.status === "aplicada" && <span className="text-emerald-400">· aplicada</span>}
-                  </div>
-                </div>
-                {i.status === "nova" && (
-                  <div className="flex shrink-0 gap-1">
-                    <button onClick={() => marcar(i.id, "aplicar")} title="Quero esta" className="rounded-lg p-1 text-emerald-400 hover:bg-emerald-400/10"><Check size={14} /></button>
-                    <button onClick={() => marcar(i.id, "descartada")} title="Não interessa" className="rounded-lg p-1 text-slate-500 hover:bg-white/5"><X size={14} /></button>
-                  </div>
-                )}
-              </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-300">{i.melhoria}</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-400"><b className="text-slate-300">Ganho:</b> {i.beneficio} {i.ganho && <span className="text-slate-500">({i.ganho})</span>}</p>
-              {i.fonte && (
-                <a href={i.fonte} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[10px] text-sky-400 hover:underline">
-                  fonte <ExternalLink size={10} />
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
       )}
     </section>
   );

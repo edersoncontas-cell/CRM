@@ -100,7 +100,9 @@ export default async function FinanceiroPage({
     valor: n.valor ?? 0,
     comissao: calcComissao(n.valor),
   }));
-  const mostrarPopupComissoes = apos5DiaUtilBrasilia() && pendentesPopup.length > 0;
+  // Depois do 5º dia útil o botão de confirmar fica em destaque. A janela
+  // só abre quando ele clica (PopupComissoesPendentes).
+  const lembreteComissoes = apos5DiaUtilBrasilia();
 
   // Comissões deste mês (faturadas este mês)
   const inicioMes = new Date(anoAtual, mesAtual, 1);
@@ -203,11 +205,6 @@ export default async function FinanceiroPage({
 
   return (
     <div>
-      <PopupComissoesPendentes
-        pendentes={pendentesPopup}
-        mostrar={mostrarPopupComissoes}
-        mesReferencia={mesReferenciaPagamento}
-      />
       <PageHeader
         titulo="Financeiro & Comissões"
         subtitulo={`Taxa de comissão: ${(TAXA_COMISSAO * 100).toFixed(1)}% sobre valor negociado`}
@@ -216,6 +213,12 @@ export default async function FinanceiroPage({
       <p className="-mt-4 mb-6 text-xs text-slate-400">
         Negociações Faturadas, Valor Máquinas Vendidas e Comissões a Receber consideram a data de faturamento de {anoSelecionado === "todos" ? "todos os anos" : anoSelecionado}. Comissões Futuras nunca filtra por ano — é toda venda faturada com a comissão ainda pendente.
       </p>
+
+      <PopupComissoesPendentes
+        pendentes={pendentesPopup}
+        lembrete={lembreteComissoes}
+        mesReferencia={mesReferenciaPagamento}
+      />
 
       {/* KPIs hero — todos clicáveis */}
       <div className="mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">

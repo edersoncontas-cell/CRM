@@ -19,6 +19,12 @@ export async function criarVisitaNoBanco(d: {
   horario: string | null;
   cidade: string | null;
   observacao: string | null;
+  /**
+   * Marca o cliente como "visitado". Padrão: sim (é o que a ficha e o modo
+   * sem sinal sempre fizeram). A visita que a IA agenda (Cérebro) passa
+   * false: visita detectada pela IA não conta como feita (12/12).
+   */
+  marcarVisitado?: boolean;
 }) {
   // Cidade da visita: a informada; senão, o município do cadastro.
   let cidade = d.cidade?.trim() || null;
@@ -36,6 +42,6 @@ export async function criarVisitaNoBanco(d: {
     },
   });
   await sincronizarVisitaComAgenda(visita.id).catch((e) => console.error("[google] visita:", e));
-  await db.cliente.update({ where: { id: d.clienteId }, data: { visitado: true } });
+  if (d.marcarVisitado !== false) await db.cliente.update({ where: { id: d.clienteId }, data: { visitado: true } });
   return visita;
 }
