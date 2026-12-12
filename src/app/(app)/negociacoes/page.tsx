@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { anosParaSeletor, anoPlausivel } from "@/lib/anos-seletor";
 import { normalizarEstagio } from "@/lib/pipeline";
+import { lerChecklist } from "@/lib/checklist-negociacao";
 import { FunilNegociacoes } from "@/components/FunilNegociacoes";
 import { NegociacoesFeitasSemSinal } from "@/components/sem-sinal/NegociacoesFeitasSemSinal";
 import { PageHeader } from "@/components/ui";
@@ -110,6 +111,7 @@ export default async function NegociacoesPage({
     usadaObs: n.usadaObs,
     resumoConversa: n.resumoConversa,
     observacao: n.observacao,
+    checklist: lerChecklist(n.checklist),
   }));
 
   const colunas = colunasFunil.map((c) => ({

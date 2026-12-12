@@ -226,6 +226,9 @@ model Negociacao {
   // oportunidade (botão na conversa): resumo, combinados, pendências,
   // objeções e o que ele contou ao Orientador. Nulo nas que nasceram de outro jeito.
   resumoConversa        String?
+  // Checklist do card: [{ id, texto, feito }], editado item a item direto no
+  // funil (ver lib/checklist-negociacao.ts). Nulo = sem checklist.
+  checklist             Json?
   // Campos financiamento
   bancoFinanciamento    String?
   entradaValor          Float?

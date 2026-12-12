@@ -109,7 +109,9 @@ import { garantirFichasVerificadas } from "@/lib/fichas-verificadas";
 // v46: Negociacao.resumoConversa e OrientadorAnalise.fatos — a IA não abre mais
 // negociação sozinha; o vendedor transforma a conversa em oportunidade por um
 // botão, e o que o Orientador leu vai junto.
-export const CHAVE_MANUTENCAO = "manutencao.v46";
+//
+// v47: Negociacao.checklist — a lista de tarefas de cada card do funil.
+export const CHAVE_MANUTENCAO = "manutencao.v47";
 
 export type EtapaManutencao = { etapa: string; ok: boolean; erro?: string };
 

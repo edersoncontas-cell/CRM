@@ -18,6 +18,8 @@ import {
 import { formatCurrency, formatDateTime, cn } from "@/lib/utils";
 import { FormNovaNegociacao } from "@/components/FormNovaNegociacao";
 import { Celebracao } from "@/components/Celebracao";
+import { ChecklistNegociacao } from "@/components/ChecklistNegociacao";
+import { progressoChecklist, type ItemChecklist } from "@/lib/checklist-negociacao";
 import {
   Plus, X, Pencil, Trophy, Calendar, Trash2,
   DollarSign, Target, ChevronRight, Flame, Snowflake,
@@ -63,6 +65,7 @@ interface CardData {
   // O que veio da conversa do WhatsApp ("Transformar em oportunidade").
   resumoConversa: string | null;
   observacao: string | null;
+  checklist: ItemChecklist[];
 }
 
 type Cliente = { id: string; nome: string };
@@ -944,7 +947,15 @@ function NegCardView({ card, cor, arrastando, onEditar, onExcluir, onPerder }: {
         {card.status === "perdida" && (
           <div className="mt-2 text-[11px] text-red-300/90">Motivo: {rotuloMotivoPerda(card.motivoPerda)}</div>
         )}
+        {/* Arrastando: só o "3/5" (o card que voa não é para clicar). */}
+        {arrastando && card.checklist.length > 0 && (
+          <div className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-[var(--funil-card-texto2)]">
+            <CheckCircle2 size={11} /> Checklist {progressoChecklist(card.checklist).feitos}/{card.checklist.length}
+          </div>
+        )}
       </div>
+      {/* Checklist: fora da área de arrasto, como os botões do rodapé. */}
+      {!arrastando && onEditar && <ChecklistNegociacao negociacaoId={card.id} inicial={card.checklist} />}
       {!arrastando && onEditar && (
         <div className="mt-2.5 flex items-center border-t border-[var(--funil-card-borda)] pt-2">
           <button

@@ -688,6 +688,10 @@ export async function aplicarMigracoes(): Promise<void> {
     await db.$executeRawUnsafe(`ALTER TABLE "Negociacao" ADD COLUMN IF NOT EXISTS "resumoConversa" TEXT`);
     await db.$executeRawUnsafe(`ALTER TABLE "OrientadorAnalise" ADD COLUMN IF NOT EXISTS "fatos" JSONB`);
 
+    // v47: checklist do card de negociação (marcar, editar, adicionar e apagar
+    // itens direto no funil).
+    await db.$executeRawUnsafe(`ALTER TABLE "Negociacao" ADD COLUMN IF NOT EXISTS "checklist" JSONB`);
+
     // ── Catálogo Dynapac atualizado (v30) ──────────────────────────────────
     // Os rolos de solo passam a usar o nome curto da fábrica (CA6500 D →
     // CA65 D). Renomear em vez de recriar preserva ficha técnica, notas,
