@@ -159,6 +159,15 @@ export async function vigiarConexao({ agora = new Date(), forcar = false }: { ag
 
   await gravarMemoria(memoria);
 
+  // O que o vigia viu, no registro do servidor. Conexão de pé não escreve nada
+  // (seria ruído a cada 5 min); qualquer outra coisa escreve UMA linha com o
+  // estado, o que o servidor respondeu e o que foi feito. Antes disto uma queda
+  // não deixava rastro nenhum no registro, e a causa só se descobria olhando a
+  // VPS (12/2026: "caiu de novo" sem ninguém conseguir dizer por quê).
+  if (estado !== "aberta" || religou) {
+    console.warn(`[whatsapp-vigia] estado=${estado} servidorFora=${servidorFora} acao=${acao} religou=${religou} pausado=${pausado} erro=${(erro ?? status.erro ?? "-").toString().slice(0, 200)}`);
+  }
+
   return {
     estado, acao, conectado: status.conectado || religou, religou, webhookCorrigido, precisaQr, servidorFora,
     descricao: descreverConexao(memoria, agora), erro: erro ?? status.erro ?? null,
